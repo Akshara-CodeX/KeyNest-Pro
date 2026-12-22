@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>KeyNest - Your accounts, safely remembered</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="white">
+  <div class="ambient" aria-hidden="true"></div>
+
+  <!-- Privacy veil when window loses focus and protection is enabled -->
+  <div id="privacyVeil" class="privacy-veil" hidden>
+    <div class="veil-card glass">
+      <div class="logo-mark small" aria-hidden="true">🛡️</div>
+      <h3>Privacy Shield Active</h3>
+      <p class="muted small">Tap or focus this window to view your vault.</p>
+    </div>
+  </div>
+
+  <!-- ================= LOCK SCREEN ================= -->
+  <section id="lockScreen" class="lock-screen">
+    <div class="lock-card glass">
+      <div class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44"><circle cx="19" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M28 24h15M38 24v7M33 24v5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
+      <h1>KeyNest</h1>
+      <p class="lock-greeting" id="lockGreeting">Hello</p>
+      <p class="muted" id="lockSub">Create a master password to start your vault.</p>
+
+      <form id="lockForm" autocomplete="off">
+        <div id="nameRow" class="field" hidden>
+          <label for="nameInput">What should I call you? <span class="opt">(optional)</span></label>
+          <input type="text" id="nameInput" maxlength="24" placeholder="Your name" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="masterInput" id="masterLabel">Master password</label>
+          <div class="pw-wrap">
+            <input type="password" id="masterInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Master password">
+            <button type="button" class="eye" data-eye="masterInput" aria-label="Show or hide password">Show</button>
+          </div>
+        </div>
+
+        <div id="createExtra" hidden>
+          <div class="meter"><span id="masterMeter"></span></div>
+          <p class="hint" id="masterHint">Use 8+ characters. A short sentence works well.</p>
+          <div class="field">
+            <label for="masterConfirm">Confirm master password</label>
+            <input type="password" id="masterConfirm" autocomplete="off" placeholder="Type it again">
+          </div>
+          <p class="notice">There is no reset. If you forget this password, your vault cannot be opened, so keep an exported backup.</p>
+        </div>
+
+        <button type="submit" class="btn primary block" id="lockSubmit">Unlock</button>
+        <button type="button" class="btn ghost block" id="bioUnlockBtn" hidden>👆 Unlock with Fingerprint</button>
+        <p class="error" id="lockError" role="alert"></p>
+      </form>
+
+      <button type="button" class="link-btn" id="restoreLink" hidden>I have a backup file to restore</button>
+    </div>
+  </section>
+
+  <!-- ================= MAIN APP ================= -->
+  <div id="app" class="app" hidden>
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="logo-mark small" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="24" height="24"><circle cx="19" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="5"/><path d="M28 24h15M38 24v7M33 24v5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h2 id="greetingText">Hello</h2>
+          <p class="muted tiny" id="dateText">--</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="time-chip" id="timeText">--:--</span>
+        <button class="icon-btn" id="checkBtn" aria-label="Password checker" title="Password checker">🛡️</button>
+        <button class="icon-btn" id="activityBtn" aria-label="Activity log" title="Activity log">📋</button>
+        <button class="icon-btn" id="downloadBtn" aria-label="Download data" title="Download PDF / Word">⬇️</button>
+        <button class="icon-btn" id="themeBtn" aria-label="Themes" title="Themes">🎨</button>
+        <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙️</button>
+        <button class="icon-btn panic" id="panicBtn" aria-label="Panic lock and clear clipboard" title="Panic lock (Shift+Esc or Ctrl+Shift+L)">🚨</button>
+        <button class="icon-btn lock" id="lockBtn" aria-label="Lock vault" title="Lock now">🔒</button>
+      </div>
+      <div class="theme-pop glass" id="themePop" hidden></div>
+    </header>
+
+    <nav class="tabs glass" id="mainTabs" aria-label="Sections">
+      <button type="button" class="tab active" data-tab="accounts"><span class="ti" aria-hidden="true">🔑</span><span>Accounts</span></button>
+      <button type="button" class="tab" data-tab="info"><span class="ti" aria-hidden="true">🪪</span><span>My info</span></button>
+      <button type="button" class="tab" data-tab="docs"><span class="ti" aria-hidden="true">📁</span><span>Documents</span></button>
+    </nav>
+
+    <main class="content">
+      <section class="summary glass">
+        <button type="button" class="stat stat-btn" id="statBtn1"><b id="statAccounts">0</b><span id="statL1">Accounts</span></button>
+        <button type="button" class="stat stat-btn" id="statBtn2"><b id="statEmails">0</b><span id="statL2">Emails</span></button>
+        <button type="button" class="stat stat-btn" id="statBtn3"><b id="statApps">0</b><span id="statL3">Mobile Apps</span></button>
+        <button type="button" class="stat stat-btn" id="statBtn4"><b id="statScore">100%</b><span id="statL4">Security</span></button>
+        <button class="stat-link" id="attentionBtn" hidden></button>
+      </section>
+
+      <!-- Pinned / Most Used Top 6 Dock on Home Screen -->
+      <section id="pinnedDock" class="pinned-dock glass" hidden></section>
+
+      <!-- Backup gentle reminder -->
+      <section id="backupRemind" class="remind-bar glass" hidden></section>
+      <section id="secRemind" class="sec-remind glass" hidden></section>
+
+      <section class="toolbar">
+        <div class="search-wrap">
+          <input type="search" id="searchInput" placeholder="Smart search (try cat:finance, custom:id, 2024…)" autocomplete="off">
+          <select id="searchMode" aria-label="Search scope">
+            <option value="all">Smart: All</option>
+            <option value="category">By Category</option>
+            <option value="custom">By Custom</option>
+            <option value="date">By Date</option>
+          </select>
+        </div>
+        <button class="btn primary add-btn" id="addBtn">+ Add account</button>
+      </section>
+
+      <!-- Smart search extra filter strip (for By Category / By Custom / By Date) -->
+      <section class="smart-bar glass" id="smartBar" hidden></section>
+
+      <section class="viewbar" id="viewbar">
+        <div class="view-switch" role="tablist">
+          <button class="seg active" data-view="all" role="tab">All accounts</button>
+          <button class="seg" data-view="email" role="tab">By email</button>
+          <button class="seg" data-view="emails" role="tab">📧 My Emails</button>
+          <button class="seg" data-view="apps" role="tab">📱 Mobile Apps</button>
+        </div>
+        <select id="sortSelect" aria-label="Sort accounts">
+          <option value="name">A to Z</option>
+          <option value="most">Most used</option>
+          <option value="updated">Recently changed</option>
+          <option value="created">Recently added</option>
+        </select>
+      </section>
+
+      <section class="chips" id="chips"></section>
+
+      <!-- Document Storage Analytics Dashboard (Documents tab) -->
+      <section id="docStorageDash" class="storage-dash glass" hidden></section>
+
+      <!-- My Emails Summary & Directory (Accounts -> My Emails) -->
+      <section id="emailsDash" class="sub-dash glass" hidden></section>
+      <section id="emailsList" class="list" hidden></section>
+
+      <!-- Mobile Apps Counter, Quick One-by-One Adder & A-Z List (Accounts -> Mobile Apps) -->
+      <section id="appsDash" class="sub-dash glass" hidden></section>
+      <section id="appsList" class="list" hidden></section>
+
+      <section id="list" class="list"></section>
+      <section id="emailView" class="list" hidden></section>
+      <section id="infoAlert" class="alertbox" hidden></section>
+      <section id="infoList" class="list" hidden></section>
+      <section id="docList" class="list" hidden></section>
+
+      <section id="empty" class="empty glass" hidden>
+        <div class="empty-art" id="emptyArt" aria-hidden="true">🪺</div>
+        <h3 id="emptyTitle">Your nest is empty</h3>
+        <p class="muted" id="emptyText">Add the first account: the app name, the email you signed up with, and its password.</p>
+        <button class="btn primary" id="emptyAdd">Add your first account</button>
+        <button class="link-btn" id="emptySample">or try it with sample data</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= ENTRY MODAL (Accounts) ================= -->
+  <div class="overlay" id="entryOverlay" hidden>
+    <form class="modal glass" id="entryForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="entryTitle">Add account</h3>
+        <button type="button" class="icon-btn" data-close="entryOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="added-meta" id="entryAddedMeta" hidden></p>
+        <div class="field">
+          <label for="fName">App or website name</label>
+          <input id="fName" type="text" maxlength="60" placeholder="Instagram, SBI, LinkedIn…" required>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="fCategory">Category</label>
+            <select id="fCategory"></select>
+            <input id="fCategoryCustom" class="other-input" type="text" maxlength="40" placeholder="Type your category…" hidden>
+          </div>
+          <div class="field">
+            <label for="fMethod">How I log in</label>
+            <select id="fMethod"></select>
+            <input id="fMethodCustom" class="other-input" type="text" maxlength="40" placeholder="Type your login method…" hidden>
+          </div>
+        </div>
+
+        <h4 class="section-title">Login details</h4>
+        <div class="two">
+          <div class="field">
+            <label for="fFullName">Name <span class="opt">(on account)</span></label>
+            <input id="fFullName" type="text" maxlength="60" placeholder="Your full / display name" autocapitalize="words">
+          </div>
+          <div class="field">
+            <label for="fUser">Username / user ID</label>
+            <input id="fUser" type="text" maxlength="60" placeholder="@handle or customer ID" autocapitalize="off">
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="fEmail">Email I used</label>
+            <input id="fEmail" type="email" list="emailList" maxlength="80" placeholder="name@example.com" autocapitalize="off">
+            <datalist id="emailList"></datalist>
+          </div>
+          <div class="field">
+            <label for="fPhone">Phone linked</label>
+            <input id="fPhone" type="tel" maxlength="20" placeholder="+91…">
+          </div>
+        </div>
+        <div class="field" id="pwField">
+          <label for="fPass">Password</label>
+          <div class="pw-wrap">
+            <input id="fPass" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password">
+            <button type="button" class="eye" data-eye="fPass" aria-label="Show or hide password">Show</button>
+          </div>
+          <div class="meter"><span id="fMeter"></span></div>
+          <div class="row-between">
+            <span class="hint" id="fStrength">&nbsp;</span>
+            <button type="button" class="link-btn" id="genBtn">Generate</button>
+          </div>
+          <div class="row-between"><span class="hint crack" id="fCrack">&nbsp;</span><button type="button" class="link-btn" id="fFullCheck">Full check</button></div>
+          <p class="notice warn-note" id="fReuse" hidden></p>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="fUrl">Website link <span class="opt">(optional)</span></label>
+            <input id="fUrl" type="text" maxlength="120" placeholder="instagram.com" autocapitalize="off">
+          </div>
+          <div class="field">
+            <label for="fUserDate">Account created on <span class="opt">(by you)</span></label>
+            <input id="fUserDate" type="date">
+          </div>
+        </div>
+
+        <h4 class="section-title">Recovery and extras</h4>
+        <div class="two">
+          <div class="field">
+            <label for="fRecovery">Recovery email</label>
+            <input id="fRecovery" type="email" maxlength="80" placeholder="backup@example.com" autocapitalize="off">
+          </div>
+          <div class="field">
+            <label for="fDob">Date of birth used</label>
+            <input id="fDob" type="text" maxlength="20" placeholder="e.g. 14 Mar 2005">
+          </div>
+        </div>
+        <div class="field">
+          <label for="fTotp">Authenticator key <span class="opt">(for live 2-step codes)</span></label>
+          <input id="fTotp" type="text" maxlength="80" placeholder="The secret key shown when you set up 2-step" autocapitalize="off" spellcheck="false">
+        </div>
+
+        <h4 class="section-title">Security questions</h4>
+        <div class="rows" id="qaList"></div>
+        <button type="button" class="link-btn" id="addQa">+ Add a security question</button>
+        <datalist id="qList">
+          <option value="What was the name of your first pet?">
+          <option value="What is your mother's maiden name?">
+          <option value="What was the name of your first school?">
+          <option value="In which city were you born?">
+          <option value="What was your childhood nickname?">
+          <option value="What is your favorite teacher's name?">
+          <option value="What was your first phone number?">
+          <option value="What is your favorite food?">
+          <option value="What was the make of your first vehicle?">
+          <option value="Who was your childhood best friend?">
+        </datalist>
+
+        <h4 class="section-title">Custom details with headings</h4>
+        <div class="rows" id="entryCsList"></div>
+        <div class="btn-row">
+          <button type="button" class="link-btn" id="addEntryCs">+ Add field with heading</button>
+        </div>
+
+        <h4 class="section-title">More quick fields</h4>
+        <div class="rows" id="cfList"></div>
+        <button type="button" class="link-btn" id="addCf">+ Add a single field</button>
+
+        <div class="field">
+          <label for="fNotes">Notes <span class="opt">(optional)</span></label>
+          <textarea id="fNotes" rows="2" maxlength="400" placeholder="Anything else you tend to forget…"></textarea>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="fTwofa"><span>2-step verification is on</span></label>
+          <label class="check"><input type="checkbox" id="fFav"><span>Favorite</span></label>
+          <label class="check"><input type="checkbox" id="fPin"><span>📌 Pin to top of home screen</span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="deleteBtn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close="entryOverlay">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= MY EMAIL MODAL ================= -->
+  <div class="overlay" id="emailModalOverlay" hidden>
+    <form class="modal glass" id="emailForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="emTitle">Add email account</h3>
+        <button type="button" class="icon-btn" data-close="emailModalOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="added-meta" id="emAddedMeta" hidden></p>
+        <div class="field">
+          <label for="emAddr">Email address</label>
+          <input id="emAddr" type="email" maxlength="80" placeholder="you@gmail.com" required autocapitalize="off">
+        </div>
+        <div class="field">
+          <label for="emPass">Email password</label>
+          <div class="pw-wrap">
+            <input id="emPass" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password for this email">
+            <button type="button" class="eye" data-eye="emPass" aria-label="Show or hide password">Show</button>
+          </div>
+          <div class="meter"><span id="emMeter"></span></div>
+          <div class="row-between">
+            <span class="hint" id="emStrength">&nbsp;</span>
+            <button type="button" class="link-btn" id="emGenBtn">Generate</button>
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="emPurpose">Purpose</label>
+            <select id="emPurpose"></select>
+            <input id="emPurposeCustom" class="other-input" type="text" maxlength="60" placeholder="Type custom purpose…" hidden>
+          </div>
+          <div class="field">
+            <label for="emUserDate">Email created on <span class="opt">(by you)</span></label>
+            <input id="emUserDate" type="date">
+          </div>
+        </div>
+        <h4 class="section-title">Custom details with headings</h4>
+        <div class="rows" id="emCsList"></div>
+        <button type="button" class="link-btn" id="addEmCs">+ Add field with heading</button>
+
+        <div class="field">
+          <label for="emNotes">Notes <span class="opt">(optional)</span></label>
+          <textarea id="emNotes" rows="2" maxlength="300" placeholder="Recovery phone, backup email, aliases…"></textarea>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="emPin"><span>📌 Pin to top of home screen</span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="emDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close="emailModalOverlay">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= MOBILE APP MODAL ================= -->
+  <div class="overlay" id="appModalOverlay" hidden>
+    <form class="modal glass" id="appForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="maTitle">Add mobile app</h3>
+        <button type="button" class="icon-btn" data-close="appModalOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="added-meta" id="maAddedMeta" hidden></p>
+        <div class="field">
+          <label for="maName">Mobile app name</label>
+          <input id="maName" type="text" maxlength="60" placeholder="WhatsApp, PhonePe, Spotify…" required>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="maCat">Category</label>
+            <select id="maCat"></select>
+            <input id="maCatCustom" class="other-input" type="text" maxlength="40" placeholder="Type your category…" hidden>
+          </div>
+          <div class="field">
+            <label for="maUserDate">Started using on <span class="opt">(by you)</span></label>
+            <input id="maUserDate" type="date">
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="maFullName">Name <span class="opt">(on app)</span></label>
+            <input id="maFullName" type="text" maxlength="60" placeholder="Account / profile name" autocapitalize="words">
+          </div>
+          <div class="field">
+            <label for="maUser">Username / ID</label>
+            <input id="maUser" type="text" maxlength="60" placeholder="@handle or user ID" autocapitalize="off">
+          </div>
+        </div>
+        <div class="field">
+          <label for="maEmail">Email</label>
+          <input id="maEmail" type="email" list="emailList" maxlength="80" placeholder="name@example.com" autocapitalize="off">
+        </div>
+        <div class="field">
+          <label for="maPass">Password</label>
+          <div class="pw-wrap">
+            <input id="maPass" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="App password (if any)">
+            <button type="button" class="eye" data-eye="maPass" aria-label="Show or hide password">Show</button>
+          </div>
+          <div class="meter"><span id="maMeter"></span></div>
+          <div class="row-between">
+            <span class="hint" id="maStrength">&nbsp;</span>
+            <button type="button" class="link-btn" id="maGenBtn">Generate</button>
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="maPhone">Phone linked <span class="opt">(optional)</span></label>
+            <input id="maPhone" type="tel" maxlength="20" placeholder="+91…">
+          </div>
+          <div class="field">
+            <label for="maPurpose">Purpose <span class="opt">(optional)</span></label>
+            <input id="maPurpose" type="text" maxlength="80" placeholder="UPI payments, messaging…">
+          </div>
+        </div>
+        <h4 class="section-title">Custom details with headings</h4>
+        <div class="rows" id="maCsList"></div>
+        <button type="button" class="link-btn" id="addMaCs">+ Add field with heading</button>
+
+        <div class="field">
+          <label for="maNotes">Notes <span class="opt">(optional)</span></label>
+          <textarea id="maNotes" rows="2" maxlength="300" placeholder="Anything else about this app…"></textarea>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="maPin"><span>📌 Pin to top of home screen</span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="maDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close="appModalOverlay">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= PASSWORD CHECKER MODAL ================= -->
+  <div class="overlay" id="checkOverlay" hidden>
+    <div class="modal glass">
+      <div class="modal-head">
+        <h3>Password checker</h3>
+        <button type="button" class="icon-btn" data-close="checkOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="chkInput">Type or paste a password</label>
+          <div class="pw-wrap">
+            <input id="chkInput" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Check how strong it is">
+            <button type="button" class="eye" id="chkEye" aria-label="Show or hide password">Hide</button>
+          </div>
+        </div>
+        <div id="chkResult"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" id="chkClear">Clear</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="chkGen">Make a strong one</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= GENERATOR MODAL ================= -->
+  <div class="overlay" id="genOverlay" hidden>
+    <div class="modal glass small-modal">
+      <div class="modal-head">
+        <h3>Password generator</h3>
+        <button type="button" class="icon-btn" data-close="genOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="gen-out" id="genOut">—</div>
+        <div class="meter"><span id="genMeter"></span></div>
+        <p class="hint" id="genStrength">&nbsp;</p>
+        <p class="hint crack" id="genCrack">&nbsp;</p>
+        <div class="field">
+          <label><span id="genLenLabel">Length</span>: <b id="genLenVal">16</b></label>
+          <input type="range" id="genLen" min="8" max="40" value="16">
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="gLower" checked><span>a-z</span></label>
+          <label class="check"><input type="checkbox" id="gUpper" checked><span>A-Z</span></label>
+          <label class="check"><input type="checkbox" id="gDigits" checked><span>0-9</span></label>
+          <label class="check"><input type="checkbox" id="gSymbols" checked><span>!@#</span></label>
+          <label class="check"><input type="checkbox" id="gEasy" checked><span>Easy to read</span></label>
+          <label class="check"><input type="checkbox" id="gPhrase"><span>Passphrase (words)</span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" id="genAgain">New one</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="genUse">Use this</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SETTINGS MODAL ================= -->
+  <div class="overlay" id="settingsOverlay" hidden>
+    <div class="modal glass">
+      <div class="modal-head">
+        <h3>Settings</h3>
+        <button type="button" class="icon-btn" data-close="settingsOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="sName">Your name</label>
+          <input id="sName" type="text" maxlength="24" placeholder="Used in the greeting">
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="sAutolock">Auto-lock after</label>
+            <select id="sAutolock">
+              <option value="1">1 minute</option>
+              <option value="2">2 minutes</option>
+              <option value="5">5 minutes</option>
+              <option value="10">10 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="__other__">Others</option>
+            </select>
+            <input id="sAutolockCustom" class="other-input" type="number" min="1" max="240" placeholder="Minutes (1-240)" hidden>
+          </div>
+          <div class="field">
+            <label for="sClip">Clear copied text after</label>
+            <select id="sClip">
+              <option value="10">10 seconds</option>
+              <option value="20">20 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60">60 seconds</option>
+              <option value="__other__">Others</option>
+            </select>
+            <input id="sClipCustom" class="other-input" type="number" min="5" max="300" placeholder="Seconds (5-300)" hidden>
+          </div>
+        </div>
+
+        <h4 class="section-title">Privacy, Lock &amp; Biometrics</h4>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="sLockHide"><span>Lock when I leave the app</span></label>
+          <label class="check"><input type="checkbox" id="sBlockScreenshots"><span>Block screenshots in Android app</span></label>
+          <label class="check"><input type="checkbox" id="sPanicShake"><span>Panic lock on phone shake (clears clipboard)</span></label>
+        </div>
+        <p class="hint" id="screenshotStatus"></p>
+        <div class="two">
+          <div class="field">
+            <label for="sShakeSens">Shake sensitivity</label>
+            <select id="sShakeSens">
+              <option value="low">Low (firm shake)</option>
+              <option value="medium">Medium (recommended)</option>
+              <option value="high">High (gentle shake)</option>
+              <option value="__other__">Others</option>
+            </select>
+            <input id="sShakeCustom" class="other-input" type="number" min="10" max="60" placeholder="Threshold (10-60)" hidden>
+          </div>
+          <div class="field">
+            <label for="sDocQuota">Allotted document space</label>
+            <select id="sDocQuota">
+              <option value="50">50 MB</option>
+              <option value="100">100 MB</option>
+              <option value="250">250 MB</option>
+              <option value="500">500 MB</option>
+              <option value="1024">1024 MB (1 GB)</option>
+              <option value="__other__">Others</option>
+            </select>
+            <input id="sDocQuotaCustom" class="other-input" type="number" min="10" max="5120" placeholder="Custom MB" hidden>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="bioSetupBtn">👆 Enable Fingerprint Unlock</button>
+          <button type="button" class="btn ghost" id="motionPermBtn" hidden>Enable shake sensor</button>
+        </div>
+        <p class="hint" id="bioStatus"></p>
+        <p class="notice">Panic shortcuts: press <b>Shift + Esc</b> or <b>Ctrl + Shift + L</b> (or tap 🚨) to lock instantly and clear your clipboard.</p>
+
+        <h4 class="section-title">Backup &amp; Downloads</h4>
+        <p class="muted small">Every download and backup export requires master password confirmation. Encrypted backups include your documents.</p>
+        <p class="muted small" id="storageInfo">&nbsp;</p>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="exportBtn">Export encrypted backup</button>
+          <button type="button" class="btn ghost" id="importBtn">Import backup</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="openDownloadCenter">⬇️ Download Center (PDF / Word / Custom)</button>
+          <button type="button" class="btn ghost" id="csvBtn">Export CSV (password required)</button>
+          <button type="button" class="btn ghost" id="sampleBtn">Add sample data</button>
+        </div>
+        <input type="file" id="importInput" accept=".json,application/json,text/plain" hidden>
+
+        <h4 class="section-title">Security</h4>
+        <div id="decoyBox" class="decoy-box">
+          <p class="muted small"><b>🎭 Decoy vault</b></p>
+          <p class="hint" id="decoyStatus"></p>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="decoySetBtn">Set decoy password</button>
+            <button type="button" class="btn danger-ghost" id="decoyRemoveBtn" hidden>Remove decoy vault</button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="changePwBtn">Change master password</button>
+          <button type="button" class="btn ghost" id="openGenBtn">Password generator</button>
+          <button type="button" class="btn ghost" id="openLogBtn">Activity log</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn danger-ghost" id="wipeBtn">Erase everything</button>
+        </div>
+        <p class="muted small about">KeyNest encrypts your vault and every document on this device with AES-256-GCM. The key comes from your master password using PBKDF2 (310,000 rounds). Nothing is ever sent anywhere.</p>
+      </div>
+      <div class="modal-foot">
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" data-close="settingsOverlay">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DOWNLOAD CENTER MODAL ================= -->
+  <div class="overlay" id="downloadOverlay" hidden>
+    <form class="modal glass wide" id="downloadForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="dlModalTitle">Download data</h3>
+        <button type="button" class="icon-btn" data-close="downloadOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="two">
+          <div class="field">
+            <label for="dlScope">What to download</label>
+            <select id="dlScope">
+              <option value="all">Whole application data</option>
+              <option value="custom">Custom selected data</option>
+              <option value="single">Particular item</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dlFormat">File format</label>
+            <select id="dlFormat">
+              <option value="pdf">PDF Document (.pdf)</option>
+              <option value="docx">Word Document (.docx)</option>
+              <option value="html">Printable Web Page (.html)</option>
+              <option value="txt">Plain Text (.txt)</option>
+              <option value="__other__">Others</option>
+            </select>
+            <input id="dlFormatCustom" class="other-input" type="text" maxlength="20" placeholder="txt, csv, md…" hidden>
+          </div>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="dlIncludeSecrets" checked><span>Include passwords &amp; secret IDs</span></label>
+        </div>
+        <div id="dlSingleInfo" class="notice" hidden></div>
+        <div id="dlCustomBox" class="dl-custom-box" hidden>
+          <div class="row-between">
+            <span class="small muted" id="dlCountText">0 items selected</span>
+            <div class="ibtns">
+              <button type="button" class="mini" id="dlSelAll">Select all</button>
+              <button type="button" class="mini" id="dlSelNone">Clear all</button>
+            </div>
+          </div>
+          <div id="dlTree" class="dl-tree"></div>
+        </div>
+        <p class="notice warn-note">Master password confirmation is required before downloading. Exported PDF/Word files are unencrypted — keep them private.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="downloadOverlay">Cancel</button>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" id="dlGoBtn">Confirm password &amp; download</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= ACTIVITY LOG MODAL ================= -->
+  <div class="overlay" id="activityOverlay" hidden>
+    <div class="modal glass wide">
+      <div class="modal-head">
+        <h3>Activity log</h3>
+        <button type="button" class="icon-btn" data-close="activityOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="chips" id="logChips"></div>
+        <input type="search" id="logSearch" placeholder="Filter activity log…" autocomplete="off">
+        <div class="log-dl">
+          <select id="logFmt" aria-label="Download format">
+            <option value="pdf">PDF</option>
+            <option value="docx">Word (.docx)</option>
+            <option value="csv">CSV</option>
+            <option value="txt">Text</option>
+          </select>
+          <button type="button" class="btn ghost" id="logDlBtn">⬇️ Download log</button>
+          <small class="muted">Download only. Nothing is removed. Follows the current filter.</small>
+        </div>
+        <div id="logList" class="log-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger-ghost" id="clearLogBtn">Clear log</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" data-close="activityOverlay">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CHANGE PASSWORD MODAL ================= -->
+  <div class="overlay" id="changeOverlay" hidden>
+    <form class="modal glass small-modal" id="changeForm" autocomplete="off">
+      <div class="modal-head">
+        <h3>Change master password</h3>
+        <button type="button" class="icon-btn" data-close="changeOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label for="cOld">Current password</label><input type="password" id="cOld" autocomplete="off"></div>
+        <div class="field"><label for="cNew">New password</label><input type="password" id="cNew" autocomplete="off"></div>
+        <div class="meter"><span id="cMeter"></span></div>
+        <div class="field"><label for="cNew2">Confirm new password</label><input type="password" id="cNew2" autocomplete="off"></div>
+        <p class="error" id="changeError" role="alert"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="changeOverlay">Cancel</button>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" id="changeSubmit">Change password</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= PICK A TEMPLATE (My info) ================= -->
+  <div class="overlay" id="tplOverlay" hidden>
+    <div class="modal glass wide">
+      <div class="modal-head">
+        <h3>What do you want to save?</h3>
+        <button type="button" class="icon-btn" data-close="tplOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tpl-grid" id="tplGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= INFO CARD FORM ================= -->
+  <div class="overlay" id="infoOverlay" hidden>
+    <form class="modal glass wide" id="infoForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="infoTitle">Add info</h3>
+        <button type="button" class="icon-btn" data-close="infoOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="infoBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="iDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close="infoOverlay">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+  <div id="dlHolder" hidden></div>
+
+  <!-- ================= DOCUMENT FORM ================= -->
+  <div class="overlay" id="docOverlay" hidden>
+    <form class="modal glass" id="docForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="docHead">Add document</h3>
+        <button type="button" class="icon-btn" data-close="docOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="docBody">
+        <p class="added-meta" id="docAddedMeta" hidden></p>
+        <div id="dFileBlock" class="field">
+          <label>File</label>
+          <div class="dropbtns">
+            <button type="button" class="btn ghost" id="dPick">📎 Choose files</button>
+            <button type="button" class="btn ghost" id="dCam">📷 Take photo</button>
+          </div>
+          <input type="file" id="dFile" accept=".pdf,.jpeg,.jpg,.pjpeg,.avif,.png,.webp,.gif,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,application/pdf,image/jpeg,image/pjpeg,image/avif,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+          <input type="file" id="dCamFile" accept="image/*" capture="environment" hidden>
+          <div class="picked" id="dPicked"></div>
+          <p class="hint">Supports PDF, JPEG, JPG, PJPEG, AVIF, Word, PPT, XLSheet &amp; images (up to 15 MB each).</p>
+        </div>
+        <p class="notice" id="dFileInfo" hidden></p>
+        <div class="field" id="dTitleField">
+          <label for="dTitle">Title</label>
+          <input id="dTitle" type="text" maxlength="80" placeholder="Semester 3 marksheet">
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="dCat">Category</label>
+            <select id="dCat"></select>
+            <input id="dCatCustom" class="other-input" type="text" maxlength="40" placeholder="Type your category…" hidden>
+          </div>
+          <div class="field"><label for="dTag">Tag <span class="opt">(optional)</span></label><input id="dTag" type="text" maxlength="30" placeholder="Sem 3, 2025…"></div>
+        </div>
+        <div class="field">
+          <label for="dUserDate">Document created / issued on <span class="opt">(by you)</span></label>
+          <input id="dUserDate" type="date">
+        </div>
+
+        <h4 class="section-title">Custom details with headings</h4>
+        <div class="rows" id="docCsList"></div>
+        <button type="button" class="link-btn" id="addDocCs">+ Add field with heading</button>
+
+        <div class="field">
+          <label for="dNotes">Notes <span class="opt">(optional)</span></label>
+          <textarea id="dNotes" rows="2" maxlength="300" placeholder="Where it was issued, what it is used for…"></textarea>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="dFav"><span>Favorite / keep high</span></label>
+          <label class="check"><input type="checkbox" id="dPin"><span>📌 Pin to top of home screen</span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="dDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close="docOverlay">Cancel</button>
+        <button type="submit" class="btn primary" id="docSave">Encrypt &amp; save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= DOCUMENT VIEWER ================= -->
+  <div class="overlay" id="viewOverlay" hidden>
+    <div class="modal glass wide">
+      <div class="modal-head">
+        <h3 id="viewTitle">Document</h3>
+        <button type="button" class="icon-btn" data-close="viewOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body"><div class="viewer" id="viewBody"></div></div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" id="viewOpen" hidden>Open in new tab</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="viewSave">Save a copy (password required)</button>
+        <button type="button" class="btn primary" data-close="viewOverlay">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PASSWORD PROMPT (import/download) / CONFIRM ================= -->
+  <div class="overlay" id="promptOverlay" hidden>
+    <form class="modal glass small-modal" id="promptForm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="promptTitle">Confirm</h3>
+        <button type="button" class="icon-btn" data-close="promptOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="promptText"></p>
+        <div class="field" id="promptField">
+          <div class="pw-wrap">
+            <input type="password" id="promptInput" autocomplete="off" placeholder="Master password">
+            <button type="button" class="eye" data-eye="promptInput" aria-label="Show or hide password">Show</button>
+          </div>
+        </div>
+        <p class="error" id="promptError" role="alert"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="promptOverlay">Cancel</button>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" id="promptOk">Continue</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= SECURITY REPORT ================= -->
+  <div class="overlay" id="reportOverlay" hidden>
+    <div class="modal glass">
+      <div class="modal-head">
+        <h3>Security report</h3>
+        <button type="button" class="icon-btn" data-close="reportOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="reportBody"></div>
+      <div class="modal-foot">
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" data-close="reportOverlay">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
